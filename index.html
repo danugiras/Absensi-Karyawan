@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Karyawan</title>
+    <!-- Tailwind CSS untuk Styling Cepat & Modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Animasi Transisi Halus */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Scanner Placeholder Animation */
+        .scan-line {
+            width: 100%;
+            height: 2px;
+            background: #3b82f6;
+            position: absolute;
+            top: 0;
+            animation: scan 2s infinite linear;
+            box-shadow: 0 0 4px #3b82f6;
+        }
+        @keyframes scan {
+            0% { top: 0; }
+            50% { top: 100%; }
+            100% { top: 0; }
+        }
+
+        /* Style untuk pre tag JSON */
+        pre {
+            white-space: pre-wrap;       /* wrap text */
+            word-wrap: break-word;       /* break long words */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased h-screen overflow-hidden flex flex-col">
+
+    <!-- ================= HALAMAN LOGIN ================= -->
+    <div id="login-page" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-blue-600 to-blue-800">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full fade-in">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
+                    <i class="fas fa-user-clock text-3xl text-blue-600"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800">E-Absensi</h1>
+                <p class="text-slate-500">Silakan masuk untuk mencatat kehadiran</p>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <!-- Tambahan: Alert Error Login -->
+                <div id="login-error" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative text-sm" role="alert">
+                    <i class="fas fa-exclamation-circle mr-2"></i>
+                    <span id="login-error-msg">Username atau Password salah!</span>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
+                    <input type="text" id="username" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="Contoh: budi" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                    <input type="password" id="password" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="********" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                    Masuk
+                </button>
+            </form>
+            <div class="mt-6 text-center text-xs text-slate-400 space-y-1">
+                <p class="font-semibold text-slate-500">Akun Demo Terdaftar:</p>
+                <p>Username: <span class="font-mono text-blue-600">danu</span> | Pass: <span class="font-mono text-blue-600">12345</span></p>
+                <p>Username: <span class="font-mono text-blue-600">budi</span> | Pass: <span class="font-mono text-blue-600">budi123</span></p>
+                <p>Username: <span class="font-mono text-blue-600">siti</span> | Pass: <span class="font-mono text-blue-600">siti123</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= DASHBOARD UTAMA ================= -->
+    <div id="dashboard-page" class="hidden h-full flex flex-col">
+        
+        <!-- Header / Navbar -->
+        <header class="bg-white shadow-sm z-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-building text-blue-600 text-xl"></i>
+                    <h1 class="font-bold text-lg hidden sm:block">PT. Maju Mundur</h1>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <p class="text-sm font-bold" id="display-name">User</p>
+                        <p class="text-xs text-slate-500" id="display-date">Senin, 1 Jan 2024</p>
+                    </div>
+                    <button onclick="logout()" class="p-2 text-slate-400 hover:text-red-500 transition">
+                        <i class="fas fa-sign-out-alt text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content (Scrollable) -->
+        <main class="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Kolom Kiri: Aksi & Status -->
+                <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- Kartu Status -->
+                    <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-blue-500 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-4 opacity-10">
+                            <i class="fas fa-clock text-6xl text-blue-600"></i>
+                        </div>
+                        <h2 class="text-gray-500 text-sm font-medium uppercase tracking-wide">Waktu Sekarang</h2>
+                        <p class="text-3xl font-bold text-slate-800 mt-1 font-mono" id="live-clock">00:00:00</p>
+                        <div class="mt-4 flex items-center gap-2 text-sm text-slate-600">
+                            <i class="fas fa-map-marker-alt text-blue-500"></i>
+                            <span id="location-text">Mencari lokasi...</span>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="clockIn()" id="btn-in" class="bg-green-500 hover:bg-green-600 text-white p-6 rounded-xl shadow-lg transition transform hover:scale-105 flex flex-col items-center justify-center gap-2">
+                            <i class="fas fa-sign-in-alt text-3xl"></i>
+                            <span class="font-bold">Absen Masuk</span>
+                        </button>
+                        <button onclick="clockOut()" id="btn-out" class="bg-slate-300 text-slate-500 cursor-not-allowed p-6 rounded-xl shadow-sm transition flex flex-col items-center justify-center gap-2" disabled>
+                            <i class="fas fa-sign-out-alt text-3xl"></i>
+                            <span class="font-bold">Absen Pulang</span>
+                        </button>
+                    </div>
+
+                    <!-- Placeholder QR Scanner -->
+                    <div class="bg-slate-800 rounded-xl shadow-lg p-4 text-center relative overflow-hidden group">
+                        <div class="border-2 border-slate-600 border-dashed rounded-lg h-48 flex flex-col items-center justify-center relative bg-black">
+                            <i class="fas fa-qrcode text-6xl text-slate-700 group-hover:text-slate-600 transition"></i>
+                            <p class="text-slate-500 mt-2 text-sm">Arahkan Kamera ke QR Code</p>
+                            
+                            <!-- Fake Camera Overlay -->
+                            <div class="absolute inset-0 pointer-events-none">
+                                <div class="absolute top-4 left-4 w-8 h-8 border-t-4 border-l-4 border-blue-500 rounded-tl-lg"></div>
+                                <div class="absolute top-4 right-4 w-8 h-8 border-t-4 border-r-4 border-blue-500 rounded-tr-lg"></div>
+                                <div class="absolute bottom-4 left-4 w-8 h-8 border-b-4 border-l-4 border-blue-500 rounded-bl-lg"></div>
+                                <div class="absolute bottom-4 right-4 w-8 h-8 border-b-4 border-r-4 border-blue-500 rounded-br-lg"></div>
+                                <div class="scan-line opacity-50"></div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-3">Fitur Kamera (Simulasi)</p>
+                    </div>
+
+                </div>
+
+                <!-- Kolom Kanan: Riwayat -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-800">Riwayat Absensi Hari Ini</h3>
+                            <div class="flex gap-2">
+                                <button onclick="viewRawData()" class="text-xs bg-slate-200 text-slate-600 px-3 py-1 rounded hover:bg-slate-300 transition">Cek Data Mentah</button>
+                                <button onclick="clearData()" class="text-xs text-red-400 hover:text-red-600">Reset Data</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+                                    <tr>
+                                        <th class="p-4 font-semibold">Nama</th>
+                                        <th class="p-4 font-semibold">Masuk</th>
+                                        <th class="p-4 font-semibold">Pulang</th>
+                                        <th class="p-4 font-semibold">Lokasi/IP</th>
+                                        <th class="p-4 font-semibold">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendance-table-body" class="text-sm divide-y divide-slate-100">
+                                    <!-- Data akan diisi via JS -->
+                                    <tr>
+                                        <td colspan="5" class="p-4 text-center text-slate-400">Belum ada data absensi hari ini.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Area Penampil Data Mentah (Hidden by default) -->
+                        <div id="raw-data-viewer" class="hidden bg-slate-900 text-green-400 p-4 text-xs font-mono border-t border-slate-200 overflow-x-auto">
+                            <div class="flex justify-between mb-2 border-b border-slate-700 pb-2">
+                                <span class="font-bold">ISI LOCAL STORAGE:</span>
+                                <button onclick="closeRawData()" class="text-red-400 hover:text-red-300">Tutup</button>
+                            </div>
+                            <pre id="raw-data-content">Data kosong...</pre>
+                        </div>
+                    </div>
+
+                    <!-- Info Card -->
+                    <div class="mt-6 bg-blue-50 rounded-lg p-4 border border-blue-100 flex items-start gap-3">
+                        <i class="fas fa-info-circle text-blue-500 mt-1"></i>
+                        <div class="text-sm text-blue-800">
+                            <p class="font-bold">Info Sistem</p>
+                            <p>Data disimpan secara lokal di browser Anda (LocalStorage). IP dan Lokasi disimulasikan untuk keamanan demo.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        Pesan Notifikasi
+    </div>
+
+    <script>
+        // --- KONFIGURASI & STATE ---
+        const API_IP_MOCK = "192.168.1.105"; // Simulasi IP
+        
+        // --- DAFTAR AKUN KARYAWAN (SETEL DI SINI) ---
+        // Format: 'username_kecil': 'password_anda'
+        const DATA_KARYAWAN = {
+            'admin': 'admin123',
+            'budi': 'budi123',
+            'siti': 'siti123',
+            'tono': 'tono123',
+            'dian': 'dian123',
+            'danu': '12345',          // ← yang kamu minta
+            'rina': 'rina2025',
+            'andi': 'andi456',
+            'lisa': 'lisa789',
+            'bayu': 'bayu1010',
+            'dewi': 'dewi2026',
+            'eko': 'eko555',
+            'mira': 'mira777'
+        };
+
+        let currentUser = localStorage.getItem('absen_user') || null;
+        let userLocation = "Lokasi Tidak Dikenal";
+
+        // --- INISIALISASI ---
+        document.addEventListener('DOMContentLoaded', () => {
+            updateClock();
+            setInterval(updateClock, 1000);
+            detectLocation();
+
+            if (currentUser) {
+                showDashboard();
+            } else {
+                showLogin();
+            }
+        });
+
+        // --- FUNGSI TAMPILAN ---
+        function showLogin() {
+            document.getElementById('login-page').classList.remove('hidden');
+            document.getElementById('dashboard-page').classList.add('hidden');
+        }
+
+        function showDashboard() {
+            document.getElementById('login-page').classList.add('hidden');
+            document.getElementById('dashboard-page').classList.remove('hidden');
+            document.getElementById('dashboard-page').classList.add('flex'); // Restore flex layout
+            
+            document.getElementById('display-name').innerText = currentUser;
+            
+            // Format Tanggal
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('display-date').innerText = new Date().toLocaleDateString('id-ID', options);
+
+            checkAttendanceStatus();
+            renderTable();
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('live-clock').innerText = now.toLocaleTimeString('id-ID', { hour12: false });
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.className = `fixed bottom-5 right-5 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 z-50 ${type === 'error' ? 'bg-red-500 text-white' : 'bg-slate-800 text-white'}`;
+            
+            // Show
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            // Hide after 3s
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // --- LOGIKA UTAMA ---
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const usernameInput = document.getElementById('username').value.trim();
+            const passwordInput = document.getElementById('password').value;
+            const errorDiv = document.getElementById('login-error');
+            
+            // Ubah ke huruf kecil biar tidak sensitif huruf besar/kecil untuk username
+            const usernameKey = usernameInput.toLowerCase();
+
+            // CEK DATABASE: Apakah username ada DAN password cocok?
+            if (DATA_KARYAWAN[usernameKey] && DATA_KARYAWAN[usernameKey] === passwordInput) {
+                // Login Berhasil
+                
+                // Format nama biar bagus (huruf depan besar)
+                const displayName = usernameKey.charAt(0).toUpperCase() + usernameKey.slice(1);
+                
+                currentUser = displayName;
+                localStorage.setItem('absen_user', currentUser);
+                
+                errorDiv.classList.add('hidden'); // Sembunyikan error jika ada
+                showDashboard();
+                showToast(`Selamat datang, ${currentUser}!`);
+            } else {
+                // Login Gagal
+                errorDiv.classList.remove('hidden');
+                document.getElementById('login-error-msg').innerText = "Username atau Password tidak terdaftar!";
+                
+                // Reset password field
+                document.getElementById('password').value = '';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('absen_user');
+            currentUser = null;
+            showLogin();
+        }
+
+        // Simulasi Geolocation
+        function detectLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        // Simulasi reverse geocoding sederhana
+                        userLocation = `Lat: ${position.coords.latitude.toFixed(4)}, Long: ${position.coords.longitude.toFixed(4)}`;
+                        document.getElementById('location-text').innerText = "Lokasi Terdeteksi";
+                    },
+                    () => {
+                        userLocation = "Lokasi: Kantor Pusat (Default)";
+                        document.getElementById('location-text').innerText = "Lokasi Default";
+                    }
+                );
+            } else {
+                userLocation = "Browser tidak support GPS";
+            }
+        }
+
+        function getTodayKey() {
+            const now = new Date();
+            return `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`; // Format YYYY-M-D
+        }
+
+        function getStorageData() {
+            return JSON.parse(localStorage.getItem('absen_data')) || {};
+        }
+
+        function saveStorageData(data) {
+            localStorage.setItem('absen_data', JSON.stringify(data));
+        }
+
+        function checkAttendanceStatus() {
+            const data = getStorageData();
+            const dateKey = getTodayKey();
+            const userRecord = data[dateKey] && data[dateKey][currentUser];
+
+            const btnIn = document.getElementById('btn-in');
+            const btnOut = document.getElementById('btn-out');
+
+            if (!userRecord) {
+                // Belum Absen Masuk
+                setBtnActive(btnIn, 'bg-green-500', true);
+                setBtnActive(btnOut, 'bg-slate-300', false);
+            } else if (userRecord.in && !userRecord.out) {
+                // Sudah Masuk, Belum Pulang
+                setBtnActive(btnIn, 'bg-slate-300', false); // Disable Masuk
+                setBtnActive(btnOut, 'bg-red-500', true); // Enable Pulang
+                btnIn.classList.replace('bg-green-500', 'bg-slate-300');
+            } else {
+                // Sudah Selesai
+                setBtnActive(btnIn, 'bg-slate-300', false);
+                setBtnActive(btnOut, 'bg-slate-300', false);
+            }
+        }
+
+        function setBtnActive(btn, colorClass, isActive) {
+            btn.disabled = !isActive;
+            btn.className = `${isActive ? colorClass + ' hover:brightness-110 cursor-pointer' : 'bg-slate-300 text-slate-500 cursor-not-allowed'} text-white p-6 rounded-xl shadow-lg transition flex flex-col items-center justify-center gap-2 transform ${isActive ? 'hover:scale-105' : ''}`;
+        }
+
+        function clockIn() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('id-ID', { hour12: false });
+            const dateKey = getTodayKey();
+            
+            let data = getStorageData();
+            
+            if(!data[dateKey]) data[dateKey] = {};
+
+            if(data[dateKey][currentUser]) {
+                showToast("Anda sudah absen masuk hari ini!", "error");
+                return;
+            }
+
+            // Simpan Data Masuk
+            data[dateKey][currentUser] = {
+                name: currentUser,
+                in: timeString,
+                out: null,
+                location: userLocation,
+                ip: API_IP_MOCK,
+                status: 'Bekerja'
+            };
+
+            saveStorageData(data);
+            checkAttendanceStatus();
+            renderTable();
+            showToast("Berhasil Absen Masuk!");
+        }
+
+        function clockOut() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('id-ID', { hour12: false });
+            const dateKey = getTodayKey();
+            
+            let data = getStorageData();
+            
+            if (data[dateKey] && data[dateKey][currentUser]) {
+                // Update Data Pulang
+                data[dateKey][currentUser].out = timeString;
+                data[dateKey][currentUser].status = 'Selesai';
+                
+                saveStorageData(data);
+                checkAttendanceStatus();
+                renderTable();
+                showToast("Berhasil Absen Pulang. Hati-hati di jalan!");
+            }
+        }
+
+        function renderTable() {
+            const data = getStorageData();
+            const dateKey = getTodayKey();
+            const tbody = document.getElementById('attendance-table-body');
+            tbody.innerHTML = '';
+
+            const todayData = data[dateKey] || {};
+            const users = Object.keys(todayData);
+
+            if (users.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 italic">Belum ada data absensi hari ini.</td></tr>`;
+                return;
+            }
+
+            users.forEach(user => {
+                const record = todayData[user];
+                const statusColor = record.status === 'Bekerja' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-700';
+                
+                const row = `
+                    <tr class="hover:bg-slate-50 transition border-b border-slate-100 last:border-0">
+                        <td class="p-4 font-medium text-slate-800">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-xs font-bold">
+                                    ${user.charAt(0).toUpperCase()}
+                                </div>
+                                ${user}
+                            </div>
+                        </td>
+                        <td class="p-4 text-slate-600 font-mono">${record.in}</td>
+                        <td class="p-4 text-slate-600 font-mono">${record.out || '-'}</td>
+                        <td class="p-4 text-slate-500 text-xs">
+                            <div>${record.location}</div>
+                            <div class="text-slate-400">IP: ${record.ip}</div>
+                        </td>
+                        <td class="p-4">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold ${statusColor}">
+                                ${record.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function clearData() {
+            if(confirm("Hapus semua riwayat absensi lokal?")) {
+                localStorage.removeItem('absen_data');
+                renderTable();
+                checkAttendanceStatus();
+                showToast("Data berhasil direset.");
+                // Update view jika sedang terbuka
+                if(!document.getElementById('raw-data-viewer').classList.contains('hidden')) {
+                    viewRawData();
+                }
+            }
+        }
+
+        // --- FITUR BARU: LIHAT DATA MENTAH ---
+        function viewRawData() {
+            const viewer = document.getElementById('raw-data-viewer');
+            const content = document.getElementById('raw-data-content');
+            
+            // Ambil data
+            const allData = {
+                'Data Absensi (absen_data)': JSON.parse(localStorage.getItem('absen_data') || "{}"),
+                'User Login Saat Ini (absen_user)': localStorage.getItem('absen_user')
+            };
+
+            // Tampilkan dengan format cantik
+            content.textContent = JSON.stringify(allData, null, 4);
+            viewer.classList.remove('hidden');
+        }
+
+        function closeRawData() {
+            document.getElementById('raw-data-viewer').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
